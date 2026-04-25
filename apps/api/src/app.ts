@@ -7,6 +7,11 @@ import cookieParser from 'cookie-parser'
 import authRouter from './routes/auth.js'
 import babyRouter from './routes/baby.js'
 import motherRouter from './routes/mother.js'
+import dashboardRouter from './routes/dashboard.js'
+import feedingRouter from './routes/feeding.js'
+import vitalsRouter from './routes/vitals.js'
+import growthRouter from './routes/growth.js'
+import checklistRouter from './routes/checklist.js'
 import { errorHandler } from './middleware/errorHandler.js'
 
 const app: express.Express = express()
@@ -24,6 +29,11 @@ app.get('/health', (_req, res) => {
 app.use('/auth', authRouter)
 app.use('/baby', babyRouter)
 app.use('/mother', motherRouter)
+app.use('/dashboard', dashboardRouter)
+app.use('/feeding', feedingRouter)
+app.use('/vitals', vitalsRouter)
+app.use('/growth', growthRouter)
+app.use('/checklist', checklistRouter)
 
 app.use(errorHandler)
 

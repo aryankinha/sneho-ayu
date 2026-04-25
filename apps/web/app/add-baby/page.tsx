@@ -1,138 +1,204 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useRequireAuth } from "../lib/useRequireAuth";
-import { apiFetch } from "../lib/api";
+import { useQueryClient } from "@tanstack/react-query";
+import { Baby as BabyIcon, Heart, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import { api, extractApiError } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
+import { AuthGuard } from "@/components/auth-guard";
+import type { Baby, BirthCondition, Gender } from "@/lib/types";
 
-const container: React.CSSProperties = {
-  minHeight: "100vh",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  fontFamily: "var(--font-geist-sans)",
-};
-const card: React.CSSProperties = {
-  width: 440,
-  padding: 32,
-  borderRadius: 12,
-  border: "1px solid #ddd",
-  background: "var(--background)",
-};
-const fieldStyle: React.CSSProperties = {
-  width: "100%",
-  padding: "8px 12px",
-  marginTop: 4,
-  marginBottom: 12,
-  borderRadius: 6,
-  border: "1px solid #ccc",
-  fontSize: 14,
-};
-const btnStyle: React.CSSProperties = {
-  width: "100%",
-  padding: "10px 0",
-  borderRadius: 6,
-  border: "none",
-  background: "#0070f3",
-  color: "#fff",
-  fontSize: 15,
-  cursor: "pointer",
-  marginTop: 8,
-};
+const GENDERS: { value: Gender; label: string; emoji: string }[] = [
+  { value: "MALE", label: "Boy", emoji: "👦" },
+  { value: "FEMALE", label: "Girl", emoji: "👧" },
+  { value: "OTHER", label: "Other", emoji: "👶" },
+];
 
-export default function AddBabyPage() {
-  useRequireAuth();
+const CONDITIONS: { value: BirthCondition; label: string; desc: string }[] = [
+  { value: "NORMAL", label: "Healthy term", desc: "Born after 37 weeks" },
+  { value: "PRETERM", label: "Preterm", desc: "Born before 37 weeks" },
+  { value: "LOW_WEIGHT", label: "Low birth weight", desc: "Less than 2.5 kg" },
+  { value: "NICU", label: "NICU stay", desc: "Needed intensive care" },
+];
+
+function AddBabyForm() {
   const router = useRouter();
-
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const qc = useQueryClient();
+  const [submitting, setSubmitting] = useState(false);
 
   const [name, setName] = useState("");
-  const [gender, setGender] = useState("MALE");
+  const [gender, setGender] = useState<Gender | null>(null);
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [birthWeight, setBirthWeight] = useState("");
   const [birthLength, setBirthLength] = useState("");
   const [gestationalAge, setGestationalAge] = useState("");
-  const [birthCondition, setBirthCondition] = useState("NORMAL");
+  const [birthCondition, setBirthCondition] = useState<BirthCondition | null>(null);
 
-  async function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError("");
-    setLoading(true);
+    if (!gender || !birthCondition) {
+      toast.error("Please select gender and birth condition.");
+      return;
+    }
+    setSubmitting(true);
     try {
-      const body: Record<string, unknown> = {
+      const res = await api.post<{ success: boolean; data?: Baby; error?: string }>("/baby", {
         name,
         gender,
         dateOfBirth,
+        birthWeight: birthWeight ? Number(birthWeight) : undefined,
+        birthLength: birthLength ? Number(birthLength) : undefined,
+        gestationalAge: gestationalAge ? Number(gestationalAge) : undefined,
         birthCondition,
-      };
-      if (birthWeight) body.birthWeight = parseFloat(birthWeight);
-      if (birthLength) body.birthLength = parseFloat(birthLength);
-      if (gestationalAge) body.gestationalAge = parseInt(gestationalAge, 10);
-
-      const res = await apiFetch("/baby", {
-        method: "POST",
-        body: JSON.stringify(body),
       });
-      if (!res.success) {
-        setError(res.error ?? "Failed to add baby");
-        return;
-      }
-      router.push("/dashboard");
-    } catch {
-      setError("Network error");
+      if (!res.data.success) throw new Error(res.data.error ?? "Failed to add baby");
+      await qc.invalidateQueries({ queryKey: ["babies"] });
+      toast.success(`${name} added!`);
+      router.replace("/dashboard");
+    } catch (err) {
+      toast.error(extractApiError(err));
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   }
 
   return (
-    <div style={container}>
-      <form onSubmit={handleSubmit} style={card}>
-        <h1 style={{ marginBottom: 20, fontSize: 22 }}>Add Baby</h1>
+    <main className="min-h-screen bg-background px-6 py-8 sm:py-12">
+      <div className="mx-auto w-full max-w-md space-y-8">
+        <div className="flex items-center gap-2">
+          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground">
+            <Heart className="h-4 w-4" fill="currentColor" />
+          </div>
+          <span className="text-base font-semibold">SnehoAyu</span>
+        </div>
 
-        {error && (
-          <p style={{ color: "red", marginBottom: 12, fontSize: 14 }}>{error}</p>
-        )}
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 text-primary">
+            <BabyIcon className="h-5 w-5" />
+            <span className="text-xs font-medium uppercase tracking-wider">Add baby</span>
+          </div>
+          <h1 className="text-2xl font-semibold tracking-tight">Tell us about your little one</h1>
+          <p className="text-sm text-muted-foreground">
+            We&rsquo;ll set up a personalised dashboard with feeding, growth and vaccine reminders.
+          </p>
+        </div>
 
-        <label>Name</label>
-        <input style={fieldStyle} value={name} onChange={(e) => setName(e.target.value)} required />
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div className="space-y-2">
+            <Label htmlFor="name">Baby&rsquo;s name *</Label>
+            <Input id="name" value={name} onChange={(e) => setName(e.target.value)} required />
+          </div>
 
-        <label>Gender</label>
-        <select style={fieldStyle} value={gender} onChange={(e) => setGender(e.target.value)}>
-          <option value="MALE">MALE</option>
-          <option value="FEMALE">FEMALE</option>
-          <option value="OTHER">OTHER</option>
-        </select>
+          <div className="space-y-2">
+            <Label>Gender *</Label>
+            <div className="grid grid-cols-3 gap-2">
+              {GENDERS.map((g) => (
+                <button
+                  key={g.value}
+                  type="button"
+                  onClick={() => setGender(g.value)}
+                  className={cn(
+                    "flex flex-col items-center gap-1 rounded-lg border px-3 py-3 transition",
+                    gender === g.value
+                      ? "border-primary bg-primary-50"
+                      : "border-border bg-surface hover:border-primary/40",
+                  )}
+                >
+                  <span className="text-2xl">{g.emoji}</span>
+                  <span className="text-xs font-medium">{g.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
 
-        <label>Date of Birth</label>
-        <input style={fieldStyle} type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} required />
+          <div className="space-y-2">
+            <Label htmlFor="dob">Date of birth *</Label>
+            <Input
+              id="dob"
+              type="date"
+              value={dateOfBirth}
+              onChange={(e) => setDateOfBirth(e.target.value)}
+              required
+              max={new Date().toISOString().split("T")[0]}
+            />
+          </div>
 
-        <label>Birth Weight (kg)</label>
-        <input style={fieldStyle} type="number" step="0.01" value={birthWeight} onChange={(e) => setBirthWeight(e.target.value)} />
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label htmlFor="weight">Birth weight (kg)</Label>
+              <Input
+                id="weight"
+                type="number"
+                step="0.01"
+                value={birthWeight}
+                onChange={(e) => setBirthWeight(e.target.value)}
+                placeholder="3.2"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="length">Length (cm)</Label>
+              <Input
+                id="length"
+                type="number"
+                step="0.1"
+                value={birthLength}
+                onChange={(e) => setBirthLength(e.target.value)}
+                placeholder="50"
+              />
+            </div>
+          </div>
 
-        <label>Birth Length (cm)</label>
-        <input style={fieldStyle} type="number" step="0.1" value={birthLength} onChange={(e) => setBirthLength(e.target.value)} />
+          <div className="space-y-2">
+            <Label htmlFor="gest">Gestational age (weeks)</Label>
+            <Input
+              id="gest"
+              type="number"
+              value={gestationalAge}
+              onChange={(e) => setGestationalAge(e.target.value)}
+              placeholder="40"
+            />
+          </div>
 
-        <label>Gestational Age (weeks)</label>
-        <input style={fieldStyle} type="number" value={gestationalAge} onChange={(e) => setGestationalAge(e.target.value)} />
+          <div className="space-y-2">
+            <Label>Birth condition *</Label>
+            <div className="grid grid-cols-2 gap-2">
+              {CONDITIONS.map((c) => (
+                <button
+                  key={c.value}
+                  type="button"
+                  onClick={() => setBirthCondition(c.value)}
+                  className={cn(
+                    "rounded-lg border p-3 text-left transition",
+                    birthCondition === c.value
+                      ? "border-primary bg-primary-50"
+                      : "border-border bg-surface hover:border-primary/40",
+                  )}
+                >
+                  <p className="text-sm font-medium">{c.label}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{c.desc}</p>
+                </button>
+              ))}
+            </div>
+          </div>
 
-        <label>Birth Condition</label>
-        <select style={fieldStyle} value={birthCondition} onChange={(e) => setBirthCondition(e.target.value)}>
-          <option value="NORMAL">NORMAL</option>
-          <option value="PRETERM">PRETERM</option>
-          <option value="LOW_WEIGHT">LOW_WEIGHT</option>
-          <option value="NICU">NICU</option>
-        </select>
+          <Button type="submit" size="lg" className="w-full" disabled={submitting}>
+            {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Add baby"}
+          </Button>
+        </form>
+      </div>
+    </main>
+  );
+}
 
-        <button type="submit" style={btnStyle} disabled={loading}>
-          {loading ? "Saving…" : "Add Baby"}
-        </button>
-
-        <p style={{ marginTop: 12, fontSize: 13, textAlign: "center" }}>
-          <a href="/dashboard" style={{ color: "#0070f3" }}>← Back to Dashboard</a>
-        </p>
-      </form>
-    </div>
+export default function AddBabyPage() {
+  return (
+    <AuthGuard>
+      <AddBabyForm />
+    </AuthGuard>
   );
 }
