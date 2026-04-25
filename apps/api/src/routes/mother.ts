@@ -4,7 +4,7 @@ import { authMiddleware } from '../middleware/auth.js'
 import { HttpError } from '../middleware/errorHandler.js'
 import { DeliveryType, MotherStatus } from '../generated/prisma/enums.js'
 
-const router = Router()
+const router: Router = Router()
 
 router.use(authMiddleware)
 

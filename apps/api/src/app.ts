@@ -9,7 +9,7 @@ import babyRouter from './routes/baby.js'
 import motherRouter from './routes/mother.js'
 import { errorHandler } from './middleware/errorHandler.js'
 
-const app = express()
+const app: express.Express = express()
 
 app.use(helmet())
 app.use(cors({ origin: 'http://localhost:3000', credentials: true }))

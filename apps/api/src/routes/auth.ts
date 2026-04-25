@@ -11,7 +11,7 @@ import {
 import { HttpError } from '../middleware/errorHandler.js'
 import { Relation } from '../generated/prisma/enums.js'
 
-const router = Router()
+const router: Router = Router()
 
 const REFRESH_COOKIE = 'refreshToken'
 const isProd = process.env.NODE_ENV === 'production'

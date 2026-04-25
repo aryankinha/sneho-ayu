@@ -4,7 +4,7 @@ import { authMiddleware } from '../middleware/auth.js'
 import { HttpError } from '../middleware/errorHandler.js'
 import { BirthCondition, Gender } from '../generated/prisma/enums.js'
 
-const router = Router()
+const router: Router = Router()
 
 router.use(authMiddleware)
 
@@ -57,7 +57,7 @@ router.post('/', async (req: Request, res: Response, next: NextFunction) => {
         birthLength: body.birthLength ?? null,
         headCircumference: body.headCircumference ?? null,
         gestationalAge: body.gestationalAge ?? null,
-        birthCondition: body.birthCondition ?? BirthCondition.NORMAL,
+        birthCondition: (body.birthCondition ?? BirthCondition.NORMAL) as BirthCondition,
         hospital: body.hospital ?? null,
       },
     })
