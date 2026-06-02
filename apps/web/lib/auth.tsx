@@ -13,6 +13,10 @@ import { useRouter } from "next/navigation";
 import { api, configureApiClient, extractApiError, silentRefresh } from "./api";
 import type { Parent, Relation } from "./types";
 
+export const AUTH_MODE = process.env.NEXT_PUBLIC_AUTH_MODE || "password";
+
+// ─── Password-mode types (existing) ─────────────────────────
+
 export interface RegisterPayload {
   name: string;
   surname: string;
@@ -28,12 +32,45 @@ export interface RegisterPayload {
   aadhaar?: string;
 }
 
+// ─── OTP-mode types ──────────────────────────────────────────
+
+export interface SendOtpResponse {
+  success: boolean;
+  message: string;
+  devOtp?: string;
+}
+
+export interface VerifyOtpResponse {
+  success: boolean;
+  data?: { signupToken: string; purpose: string };
+  error?: string;
+}
+
+export interface CreatePinPayload {
+  signupToken: string;
+  pin: string;
+  name: string;
+  surname?: string;
+  relation?: Relation;
+}
+
+// ─── Context ─────────────────────────────────────────────────
+
 interface AuthContextValue {
   parent: Parent | null;
   accessToken: string | null;
   isLoading: boolean;
+  // Password mode
   login: (email: string, password: string) => Promise<void>;
   register: (payload: RegisterPayload) => Promise<void>;
+  // OTP mode
+  sendOtp: (phone: string, purpose?: string) => Promise<SendOtpResponse>;
+  verifyOtp: (phone: string, otp: string) => Promise<VerifyOtpResponse>;
+  createPin: (payload: CreatePinPayload) => Promise<void>;
+  loginWithPin: (phone: string, pin: string) => Promise<void>;
+  forgotPin: (phone: string) => Promise<SendOtpResponse>;
+  resetPin: (signupToken: string, newPin: string) => Promise<void>;
+  // Shared
   logout: () => Promise<void>;
 }
 
@@ -100,6 +137,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     else window.localStorage.removeItem("snehoayu_parent");
   }, []);
 
+  // ─── Password-mode methods ──────────────────────────────
+
   const login = useCallback(
     async (email: string, password: string) => {
       try {
@@ -140,6 +179,114 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [persistParent, setAccessToken],
   );
 
+  // ─── OTP-mode methods ───────────────────────────────────
+
+  const sendOtp = useCallback(
+    async (phone: string, purpose = "signup"): Promise<SendOtpResponse> => {
+      try {
+        const res = await api.post<SendOtpResponse>("/auth/send-otp", {
+          phone,
+          purpose,
+        });
+        return res.data;
+      } catch (err) {
+        throw new Error(extractApiError(err));
+      }
+    },
+    [],
+  );
+
+  const verifyOtp = useCallback(
+    async (phone: string, otp: string): Promise<VerifyOtpResponse> => {
+      try {
+        const res = await api.post<VerifyOtpResponse>("/auth/verify-otp", {
+          phone,
+          otp,
+        });
+        return res.data;
+      } catch (err) {
+        throw new Error(extractApiError(err));
+      }
+    },
+    [],
+  );
+
+  const createPin = useCallback(
+    async (payload: CreatePinPayload) => {
+      try {
+        const res = await api.post<{
+          success: boolean;
+          data?: { accessToken: string; parent: Parent };
+          error?: string;
+        }>("/auth/create-pin", payload);
+        if (!res.data.success || !res.data.data) {
+          throw new Error(res.data.error ?? "Failed to create account");
+        }
+        setAccessToken(res.data.data.accessToken);
+        persistParent(res.data.data.parent);
+      } catch (err) {
+        throw new Error(extractApiError(err));
+      }
+    },
+    [persistParent, setAccessToken],
+  );
+
+  const loginWithPin = useCallback(
+    async (phone: string, pin: string) => {
+      try {
+        const res = await api.post<{
+          success: boolean;
+          data?: { accessToken: string; parent: Parent };
+          error?: string;
+        }>("/auth/login", { phone, pin });
+        if (!res.data.success || !res.data.data) {
+          throw new Error(res.data.error ?? "Login failed");
+        }
+        setAccessToken(res.data.data.accessToken);
+        persistParent(res.data.data.parent);
+      } catch (err) {
+        throw new Error(extractApiError(err));
+      }
+    },
+    [persistParent, setAccessToken],
+  );
+
+  const forgotPin = useCallback(
+    async (phone: string): Promise<SendOtpResponse> => {
+      try {
+        const res = await api.post<SendOtpResponse>("/auth/forgot-pin", {
+          phone,
+        });
+        return res.data;
+      } catch (err) {
+        throw new Error(extractApiError(err));
+      }
+    },
+    [],
+  );
+
+  const resetPin = useCallback(
+    async (signupToken: string, newPin: string) => {
+      try {
+        const res = await api.post<{
+          success: boolean;
+          data?: { accessToken: string; parent: Parent };
+          error?: string;
+        }>("/auth/reset-pin", { signupToken, newPin });
+        if (!res.data.success || !res.data.data) {
+          throw new Error(res.data.error ?? "Failed to reset PIN");
+        }
+        setAccessToken(res.data.data.accessToken);
+        persistParent(res.data.data.parent);
+      } catch (err) {
+        throw new Error(extractApiError(err));
+      }
+    },
+    [persistParent, setAccessToken],
+  );
+
+  // ─── Shared ──────────────────────────────────────────────
+
   const logout = useCallback(async () => {
     try {
       await api.post("/auth/logout");
@@ -158,9 +305,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isLoading,
       login,
       register,
+      sendOtp,
+      verifyOtp,
+      createPin,
+      loginWithPin,
+      forgotPin,
+      resetPin,
       logout,
     }),
-    [parent, isLoading, login, register, logout],
+    [
+      parent,
+      isLoading,
+      login,
+      register,
+      sendOtp,
+      verifyOtp,
+      createPin,
+      loginWithPin,
+      forgotPin,
+      resetPin,
+      logout,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

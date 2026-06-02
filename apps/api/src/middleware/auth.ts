@@ -2,9 +2,10 @@ import type { Request, Response, NextFunction } from 'express'
 import jwt from 'jsonwebtoken'
 
 export interface AuthPayload {
-  parentId: string
-  email: string
-  role: 'parent'
+  userId: string
+  email?: string
+  phone?: string
+  role: string
 }
 
 declare global {
@@ -37,8 +38,9 @@ export function authMiddleware(
   try {
     const decoded = jwt.verify(token, secret) as AuthPayload
     req.user = {
-      parentId: decoded.parentId,
+      userId: decoded.userId,
       email: decoded.email,
+      phone: decoded.phone,
       role: decoded.role,
     }
     next()

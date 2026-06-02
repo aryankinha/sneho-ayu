@@ -1,7 +1,5 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
+// SnehoAyu — Phase 1a Schema Restart
+// All old models removed. Fresh domain model for the RCT study app.
 
 generator client {
   provider = "prisma-client"
@@ -12,199 +10,180 @@ datasource db {
   provider = "postgresql"
 }
 
-enum Relation {
-  MOTHER
-  FATHER
-  GUARDIAN
+// ─── Hospital ───────────────────────────────────────────────
+
+model Hospital {
+  id             String   @id @default(uuid())
+  name           String
+  code           String   @unique
+  district       String
+  state          String   @default("West Bengal")
+  type           String
+  emergencyPhone String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  users          User[]
+  motherProfiles MotherProfile[]
+  nurseProfiles  NurseProfile[]
 }
 
-enum MotherStatus {
-  PREGNANT
-  POSTPARTUM
-  NA
+// ─── User ───────────────────────────────────────────────────
+
+model User {
+  id                String    @id @default(uuid())
+  phone             String?   @unique
+  email             String?   @unique
+  pinHash           String?
+  passwordHash      String?
+  role              String
+  preferredLanguage String    @default("bn")
+  hospitalId        String?
+  isActive          Boolean   @default(true)
+  lastLoginAt       DateTime?
+  failedPinAttempts Int       @default(0)
+  lockedUntil       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  deletedAt         DateTime?
+
+  hospital          Hospital?          @relation(fields: [hospitalId], references: [id])
+  motherProfile     MotherProfile?
+  nurseProfile      NurseProfile?
+  researcherProfile ResearcherProfile?
+  refreshTokens     RefreshToken[]
 }
 
-enum DeliveryType {
-  NORMAL
-  CSECTION
+// ─── OTP Verification ───────────────────────────────────────
+
+model OtpVerification {
+  id        String    @id @default(uuid())
+  phone     String
+  otpHash   String
+  purpose   String
+  isUsed    Boolean   @default(false)
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  createdAt DateTime  @default(now())
+  usedAt    DateTime?
 }
 
-enum Gender {
-  MALE
-  FEMALE
-  OTHER
-}
-
-enum BirthCondition {
-  NORMAL
-  PRETERM
-  LOW_WEIGHT
-  NICU
-}
-
-enum FeedingType {
-  BREASTFEED
-  FORMULA
-  EXPRESSED
-}
-
-enum ChecklistCategory {
-  FEEDING
-  SLEEP
-  HEALTH
-  OTHER
-}
-
-enum VaccinationStatus {
-  PENDING
-  COMPLETED
-  MISSED
-}
-
-model Parent {
-  id          String   @id @default(cuid())
-  name        String
-  surname     String
-  email       String   @unique
-  password    String
-  phone       String   @unique
-  aadhaar     String?
-  age         Int?
-  gender      String?
-  relation    Relation
-  homeAddress String?
-  city        String?
-  district    String?
-  state       String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  babies        Baby[]
-  motherProfile MotherHealth?
-  refreshTokens RefreshToken[]
-}
-
-model MotherHealth {
-  id              String        @id @default(cuid())
-  parentId        String        @unique
-  status          MotherStatus
-  expectedDueDate DateTime?
-  currentWeek     Int?
-  complications   String?
-  deliveryDate    DateTime?
-  deliveryType    DeliveryType?
-  isBreastfeeding Boolean?
-  lastCheckupDate DateTime?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
-
-  parent Parent @relation(fields: [parentId], references: [id], onDelete: Cascade)
-  babies Baby[]
-}
-
-model Baby {
-  id                String         @id @default(cuid())
-  parentId          String
-  motherHealthId    String?
-  name              String
-  gender            Gender
-  dateOfBirth       DateTime
-  timeOfBirth       String?
-  birthWeight       Float?
-  birthLength       Float?
-  headCircumference Float?
-  gestationalAge    Int?
-  birthCondition    BirthCondition @default(NORMAL)
-  hospital          String?
-  createdAt         DateTime       @default(now())
-  updatedAt         DateTime       @updatedAt
-
-  parent       Parent        @relation(fields: [parentId], references: [id], onDelete: Cascade)
-  motherHealth MotherHealth? @relation(fields: [motherHealthId], references: [id])
-
-  feedingLogs    FeedingLog[]
-  vitalLogs      VitalLog[]
-  growthRecords  GrowthRecord[]
-  checklistItems ChecklistItem[]
-  vaccinations   Vaccination[]
-}
+// ─── Refresh Token ──────────────────────────────────────────
 
 model RefreshToken {
-  id        String   @id @default(cuid())
-  token     String   @unique
-  parentId  String
-  expiresAt DateTime
-  createdAt DateTime @default(now())
+  id         String    @id @default(uuid())
+  userId     String
+  tokenHash  String
+  deviceInfo String?
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
 
-  parent Parent @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
-model FeedingLog {
-  id              String      @id @default(cuid())
-  babyId          String
-  loggedAt        DateTime    @default(now())
-  type            FeedingType
-  durationMinutes Int?
-  amountMl        Float?
-  notes           String?
+// ─── Mother Profile ─────────────────────────────────────────
 
-  baby Baby @relation(fields: [babyId], references: [id], onDelete: Cascade)
+model MotherProfile {
+  id                    String   @id @default(uuid())
+  userId                String   @unique
+  participantCode       String   @unique
+  studyGroup            String
+  hospitalId            String
+  fullName              String?
+  ageRange              String
+  educationMother       String
+  educationFather       String
+  occupationMother      String
+  occupationFather      String
+  incomeClass           String
+  familyType            String
+  familyMembersCount    String
+  religion              String
+  residenceType         String
+  contactNumber         String?
+  prevPretermEducation  Boolean  @default(false)
+  educationSource       String[]
+  enrolledAt            DateTime @default(now())
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hospital          Hospital           @relation(fields: [hospitalId], references: [id])
+  babyProfile       BabyProfile?
+  followUpSchedules FollowUpSchedule[]
 }
 
-model VitalLog {
-  id          String   @id @default(cuid())
-  babyId      String
-  loggedAt    DateTime @default(now())
-  temperature Float?
-  wetDiapers  Int?
-  sleepHours  Float?
-  kmcMinutes  Int?
+// ─── Baby Profile ───────────────────────────────────────────
 
-  baby Baby @relation(fields: [babyId], references: [id], onDelete: Cascade)
+model BabyProfile {
+  id                    String   @id @default(uuid())
+  motherProfileId       String   @unique
+  babyName              String?
+  sex                   String
+  dateOfBirth           DateTime
+  gestationalAgeWeeks   Decimal  @db.Decimal(4, 1)
+  birthWeightGrams      Int
+  weightAtDischargeGrams Int
+  placeOfDelivery       String
+  nicuStayDays          Int
+  skinToSkinAtBirth     Boolean
+  kmcInNicu             Boolean
+  feedingAtDischarge    String
+  criedAtBirth          Boolean
+  neededResuscitation   Boolean
+  birthWeightStratum    String
+  dischargeDate         DateTime
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  motherProfile MotherProfile @relation(fields: [motherProfileId], references: [id], onDelete: Cascade)
 }
 
-model GrowthRecord {
-  id                String   @id @default(cuid())
-  babyId            String
-  recordedAt        DateTime @default(now())
-  weight            Float
-  length            Float?
-  headCircumference Float?
+// ─── Nurse Profile ──────────────────────────────────────────
 
-  baby Baby @relation(fields: [babyId], references: [id], onDelete: Cascade)
+model NurseProfile {
+  id         String   @id @default(uuid())
+  userId     String   @unique
+  hospitalId String
+  fullName   String
+  employeeId String?
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hospital Hospital @relation(fields: [hospitalId], references: [id])
 }
 
-model ChecklistItem {
-  id        String            @id @default(cuid())
-  babyId    String
-  label     String
-  category  ChecklistCategory
-  createdAt DateTime          @default(now())
+// ─── Researcher Profile ─────────────────────────────────────
 
-  baby Baby           @relation(fields: [babyId], references: [id], onDelete: Cascade)
-  logs ChecklistLog[]
+model ResearcherProfile {
+  id          String   @id @default(uuid())
+  userId      String   @unique
+  fullName    String
+  designation String?
+  email       String   @unique
+  accessLevel String   @default("full")
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
-model ChecklistLog {
-  id              String   @id @default(cuid())
-  checklistItemId String
-  babyId          String
-  date            DateTime @db.Date
-  completed       Boolean  @default(false)
+// ─── Follow-Up Schedule ─────────────────────────────────────
 
-  checklistItem ChecklistItem @relation(fields: [checklistItemId], references: [id], onDelete: Cascade)
+model FollowUpSchedule {
+  id                String    @id @default(uuid())
+  motherProfileId   String
+  timePoint         String
+  scheduledDate     DateTime
+  actualDate        DateTime?
+  status            String    @default("pending")
+  dataComplete      Boolean   @default(false)
+  collectedByUserId String?
+  notes             String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
-  @@unique([checklistItemId, date])
-}
-
-model Vaccination {
-  id            String            @id @default(cuid())
-  babyId        String
-  name          String
-  scheduledDate DateTime
-  completedDate DateTime?
-  status        VaccinationStatus
-  createdAt     DateTime          @default(now())
-
-  baby Baby @relation(fields: [babyId], references: [id], onDelete: Cascade)
+  motherProfile MotherProfile @relation(fields: [motherProfileId], references: [id], onDelete: Cascade)
 }
