@@ -12,6 +12,7 @@ import feedingRouter from './routes/feeding.js'
 import vitalsRouter from './routes/vitals.js'
 import growthRouter from './routes/growth.js'
 import checklistRouter from './routes/checklist.js'
+import onboardingRouter from './routes/onboarding.js'
 import { errorHandler } from './middleware/errorHandler.js'
 
 const app: express.Express = express()
@@ -34,6 +35,7 @@ app.use('/feeding', feedingRouter)
 app.use('/vitals', vitalsRouter)
 app.use('/growth', growthRouter)
 app.use('/checklist', checklistRouter)
+app.use('/onboarding', onboardingRouter)
 
 app.use(errorHandler)
 
